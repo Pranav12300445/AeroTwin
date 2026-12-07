@@ -35,6 +35,8 @@ export interface AgentActivity {
 }
 
 export interface MaintenanceRecommendation {
+  id?: number
+  engine_id?: string
   fault_type: string
   confidence: number
   rul_hours: number | null
@@ -45,6 +47,11 @@ export interface MaintenanceRecommendation {
   safety_note: string
   source_documents: string[]
   llm_enhanced: boolean
+  status?: 'pending' | 'approved' | 'rejected'
+  reviewed_by?: string | null
+  reviewed_at?: string | null
+  review_notes?: string | null
+  restricted?: boolean
   message: string
 }
 
@@ -112,6 +119,17 @@ export function useWebSocket() {
                 agent: 'maintenance_planner',
                 event: 'maintenance.recommended',
                 summary: msg.data.message || `${msg.data.priority}: ${msg.data.fault_type}`,
+              }
+              return [...prev.slice(-99), evt]
+            })
+          } else if (msg.type === 'maintenance_decision') {
+            setMaintenance((prev) => ({ ...(prev ?? {}), ...msg.data } as MaintenanceRecommendation))
+            setAgentEvents((prev) => {
+              const evt: AgentActivity = {
+                timestamp: new Date().toISOString(),
+                agent: msg.data.reviewed_by || 'engineer',
+                event: `maintenance.${msg.data.status}`,
+                summary: msg.data.message || `Maintenance ${msg.data.status}: ${msg.data.fault_type}`,
               }
               return [...prev.slice(-99), evt]
             })

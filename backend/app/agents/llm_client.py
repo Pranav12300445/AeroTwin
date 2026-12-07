@@ -6,7 +6,10 @@ maintenance recommendations based on RAG context.
 """
 
 import httpx
+import structlog
 from ..config import get_settings
+
+logger = structlog.get_logger()
 
 
 async def ask_llm(system_prompt: str, user_prompt: str) -> str:
@@ -37,5 +40,5 @@ async def ask_llm(system_prompt: str, user_prompt: str) -> str:
             resp.raise_for_status()
             return resp.json()["choices"][0]["message"]["content"] or ""
     except Exception as e:
-        print(f"[LLM] Groq API error: {e}")
+        logger.warning("groq_api_error", error=str(e))
         return ""

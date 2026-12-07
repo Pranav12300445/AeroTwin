@@ -88,6 +88,14 @@ describe('useWebSocket', () => {
     expect(result.current.agentEvents.at(-1)!.summary).toBe('149')
   })
 
+  it('updates maintenance status when a maintenance_decision message arrives', () => {
+    const { result } = renderHook(() => useWebSocket())
+    push('maintenance', { id: 10, fault_type: 'bearing_wear', priority: 'urgent', status: 'pending', steps: ['A'], message: 'Rec' })
+    push('maintenance_decision', { id: 10, fault_type: 'bearing_wear', status: 'approved', reviewed_by: 'engineer', review_notes: 'OK' })
+    expect(result.current.maintenance).toMatchObject({ id: 10, status: 'approved', reviewed_by: 'engineer', review_notes: 'OK' })
+    expect(result.current.agentEvents.at(-1)).toMatchObject({ agent: 'engineer', event: 'maintenance.approved' })
+  })
+
   it('ignores malformed frames and unknown types', () => {
     const { result } = renderHook(() => useWebSocket())
     act(() => last().onmessage!({ data: 'not json' }))

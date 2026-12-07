@@ -59,7 +59,7 @@ def simulator():
 @pytest.fixture(autouse=True)
 def _reset_global_state(monkeypatch):
     """The app keeps state in module globals; give each test fresh ones."""
-    from app.agents import coordinator
+    from app.agents import coordinator, pipeline_agents
     from app.api import routes
     from app import main
     from app.ml.anomaly import AnomalyDetector, RULPredictor
@@ -67,7 +67,9 @@ def _reset_global_state(monkeypatch):
     from app.twin.digital_twin import DigitalTwin
 
     routes._ws_connections.clear()
+    routes._ws_roles.clear()
     coordinator._last_handled.clear()
+    pipeline_agents.reset_pipeline_agent_state()
     monkeypatch.setattr(coordinator, "_rag", None)
     monkeypatch.setattr(main, "simulator", EngineSimulator())
     monkeypatch.setattr(main, "digital_twin", DigitalTwin())
@@ -75,6 +77,8 @@ def _reset_global_state(monkeypatch):
     monkeypatch.setattr(main, "rul_predictor", RULPredictor())
     yield
     routes._ws_connections.clear()
+    routes._ws_roles.clear()
+    pipeline_agents.reset_pipeline_agent_state()
 
 
 # ──────────────────────────────────────────────

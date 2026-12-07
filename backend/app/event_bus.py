@@ -16,8 +16,11 @@ from datetime import datetime, timezone
 from typing import Callable, Optional
 
 import redis.asyncio as aioredis
+import structlog
 
 from .config import get_settings
+
+logger = structlog.get_logger()
 
 
 class EventBus:
@@ -88,10 +91,10 @@ class EventBus:
                         try:
                             await cb(data)
                         except Exception as e:
-                            print(f"[EventBus] Error in callback for {channel}: {e}")
+                            logger.error("Error in callback for channel", channel=channel, error=str(e))
                 await asyncio.sleep(0.01)
             except Exception as e:
-                print(f"[EventBus] Listen error: {e}")
+                logger.error("event_bus_listen_error", error=str(e))
                 await asyncio.sleep(1)
 
     def stop(self):

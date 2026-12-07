@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     simulator_interval_ms: int = 1000
     simulator_enabled: bool = True
 
+    # CORS (comma-separated origins, e.g. "http://localhost:3000,https://aerotwin.example.com")
+    cors_origins: str = "*"
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
 

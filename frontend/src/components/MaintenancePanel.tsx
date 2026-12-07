@@ -1,10 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import { TelemetryData, MaintenanceRecommendation } from '@/hooks/useWebSocket'
 
 interface Props {
   latest: TelemetryData | null
   maintenance: MaintenanceRecommendation | null
+  onDecision?: (recId: number, decision: 'approved' | 'rejected', notes?: string) => Promise<void> | void
 }
 
 // Fallback procedures when LLM is unavailable
@@ -62,7 +64,10 @@ const FALLBACK_PROCEDURES: Record<string, { title: string; doc: string; steps: s
   },
 }
 
-export default function MaintenancePanel({ latest, maintenance }: Props) {
+export default function MaintenancePanel({ latest, maintenance, onDecision }: Props) {
+  const [notes, setNotes] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
   if (!latest || !latest.fault_type || latest.fault_type === 'none') {
     return (
       <div className="bg-aero-panel rounded-xl border border-aero-border p-4">
@@ -151,6 +156,62 @@ export default function MaintenancePanel({ latest, maintenance }: Props) {
           <span className="text-aero-orange">{downtime}</span>
         </div>
       </div>
+
+      {/* Human-in-the-loop Approval */}
+      {maintenance?.status && (
+        <div className="mt-3 pt-3 border-t border-aero-border/60">
+          {maintenance.status === 'pending' && maintenance.id != null && onDecision ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-yellow-300">⏳ Awaiting Engineer Approval</span>
+              </div>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Optional inspection notes..."
+                className="w-full bg-aero-dark border border-aero-border rounded px-2 py-1 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-aero-accent"
+              />
+              <div className="flex gap-2">
+                <button
+                  disabled={submitting}
+                  onClick={async () => {
+                    setSubmitting(true)
+                    try { await onDecision(maintenance.id!, 'approved', notes); setNotes('') } finally { setSubmitting(false) }
+                  }}
+                  className="flex-1 bg-green-900/40 hover:bg-green-800/50 border border-green-700 text-green-300 text-xs font-medium py-1.5 rounded transition disabled:opacity-50"
+                >
+                  ✅ Approve
+                </button>
+                <button
+                  disabled={submitting}
+                  onClick={async () => {
+                    setSubmitting(true)
+                    try { await onDecision(maintenance.id!, 'rejected', notes); setNotes('') } finally { setSubmitting(false) }
+                  }}
+                  className="flex-1 bg-red-900/40 hover:bg-red-800/50 border border-red-700 text-red-300 text-xs font-medium py-1.5 rounded transition disabled:opacity-50"
+                >
+                  ❌ Reject
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={`text-xs px-2 py-1.5 rounded border ${
+              maintenance.status === 'approved'
+                ? 'bg-green-900/20 border-green-800/50 text-green-300'
+                : maintenance.status === 'rejected'
+                  ? 'bg-red-900/20 border-red-800/50 text-red-300'
+                  : 'bg-yellow-900/20 border-yellow-800/50 text-yellow-300'
+            }`}>
+              <span className="font-semibold">
+                {maintenance.status === 'approved' ? '✅ APPROVED' : maintenance.status === 'rejected' ? '❌ REJECTED' : '⏳ PENDING'}
+              </span>
+              {maintenance.reviewed_by && <span className="text-gray-300"> by {maintenance.reviewed_by}</span>}
+              {maintenance.review_notes && <p className="text-gray-400 mt-0.5">{maintenance.review_notes}</p>}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

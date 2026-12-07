@@ -6,6 +6,10 @@ import os
 import glob
 from typing import Any, Optional
 
+import structlog
+
+logger = structlog.get_logger()
+
 
 class MaintenanceRAG:
     """
@@ -54,7 +58,7 @@ class MaintenanceRAG:
     def _load_documents(self):
         """Load markdown documents from maintenance_docs/ directory."""
         if not os.path.exists(self.docs_dir):
-            print(f"[RAG] Warning: docs directory '{self.docs_dir}' not found")
+            logger.warning("rag_docs_directory_not_found", docs_dir=self.docs_dir, message=f"docs directory '{self.docs_dir}' not found")
             return
 
         docs = []
@@ -84,7 +88,7 @@ class MaintenanceRAG:
                     metadatas=metadatas[i:i + batch_size],
                     ids=ids[i:i + batch_size],
                 )
-            print(f"[RAG] Loaded {len(docs)} chunks from {len(set(m['source'] for m in metadatas))} documents")
+            logger.info("rag_documents_loaded", chunk_count=len(docs), doc_count=len(set(m["source"] for m in metadatas)))
 
     def _chunk_text(self, text: str, chunk_size: int = 500, overlap: int = 50) -> list[str]:
         """Split text into overlapping chunks."""

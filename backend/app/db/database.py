@@ -54,10 +54,34 @@ class AssetHistory(Base):
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )
     engine_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
-    event_type: Mapped[str] = mapped_column(String(50), nullable=False)  # fault_detected, maintenance_done, etc.
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)  # fault_detected, fault_resolved, maintenance_approved, maintenance_rejected
     fault_type: Mapped[str] = mapped_column(String(50), nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=True)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class MaintenanceRecommendationRecord(Base):
+    __tablename__ = "maintenance_recommendations"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True
+    )
+    engine_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True, default="engine-001")
+    fault_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    rul_hours: Mapped[float] = mapped_column(Float, nullable=True)
+    priority: Mapped[str] = mapped_column(String(20), nullable=False)
+    procedure_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    steps_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    estimated_downtime: Mapped[str] = mapped_column(String(100), nullable=False, default="TBD")
+    safety_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source_documents_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    llm_enhanced: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    reviewed_by: Mapped[str] = mapped_column(String(100), nullable=True)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[str] = mapped_column(Text, nullable=True)
 
 
 class User(Base):

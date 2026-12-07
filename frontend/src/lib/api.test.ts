@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { login, fetchWithAuth, injectFault, resetSimulator, createTelemetrySocket } from './api'
+import { login, fetchWithAuth, injectFault, resetSimulator, submitMaintenanceDecision, createTelemetrySocket } from './api'
 
 const fetchMock = vi.fn()
 const json = (body: unknown, status = 200) =>
@@ -72,6 +72,15 @@ describe('simulator control', () => {
     fetchMock.mockReturnValue(json({ status: 'ok' }))
     await resetSimulator()
     expect(fetchMock.mock.calls[0][0]).toContain('/api/simulator/reset')
+  })
+
+  it('submitMaintenanceDecision POSTs approval/rejection with notes', async () => {
+    fetchMock.mockReturnValue(json({ id: 5, status: 'approved' }))
+    await submitMaintenanceDecision(5, 'approved', 'Replaced seal')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toContain('/api/maintenance/recommendations/5/decision')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toEqual({ decision: 'approved', notes: 'Replaced seal' })
   })
 })
 

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import MaintenancePanel from './MaintenancePanel'
 import { telemetry, faulty } from '@/test-utils'
 import type { MaintenanceRecommendation } from '@/hooks/useWebSocket'
@@ -73,5 +74,31 @@ describe('MaintenancePanel', () => {
   it('omits the safety note when empty', () => {
     render(<MaintenancePanel latest={faulty('bearing_wear')} maintenance={rec({ safety_note: '' })} />)
     expect(screen.queryByText(/⚠️/)).not.toBeInTheDocument()
+  })
+
+  it('shows Approve and Reject controls for pending persisted recommendations', async () => {
+    const onDecision = vi.fn().mockResolvedValue(undefined)
+    render(
+      <MaintenancePanel
+        latest={faulty('bearing_wear')}
+        maintenance={rec({ id: 42, status: 'pending' })}
+        onDecision={onDecision}
+      />,
+    )
+    await userEvent.type(screen.getByPlaceholderText(/Optional inspection notes/), 'Checked shaft')
+    await userEvent.click(screen.getByText(/Approve/))
+    expect(onDecision).toHaveBeenCalledWith(42, 'approved', 'Checked shaft')
+  })
+
+  it('shows reviewer details once approved or rejected', () => {
+    render(
+      <MaintenancePanel
+        latest={faulty('bearing_wear')}
+        maintenance={rec({ id: 42, status: 'approved', reviewed_by: 'engineer', review_notes: 'Cleared for flight' })}
+      />,
+    )
+    expect(screen.getByText(/APPROVED/)).toBeInTheDocument()
+    expect(screen.getByText(/by engineer/)).toBeInTheDocument()
+    expect(screen.getByText(/Cleared for flight/)).toBeInTheDocument()
   })
 })

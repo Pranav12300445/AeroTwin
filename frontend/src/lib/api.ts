@@ -44,6 +44,18 @@ export async function resetSimulator() {
   return fetchWithAuth('/api/simulator/reset', { method: 'POST' })
 }
 
+export async function submitMaintenanceDecision(
+  recId: number,
+  decision: 'approved' | 'rejected',
+  notes: string = '',
+) {
+  return fetchWithAuth(`/api/maintenance/recommendations/${recId}/decision`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, notes }),
+  })
+}
+
 export function createTelemetrySocket(): WebSocket {
   // The server requires a valid JWT on the socket (same RBAC as the REST API)
   const token = localStorage.getItem('token') ?? ''

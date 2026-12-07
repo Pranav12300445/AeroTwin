@@ -19,12 +19,15 @@ pytestmark = pytest.mark.integration
 async def test_root_and_health(client):
     root = (await client.get("/")).json()
     assert root["app"] == "AeroTwin" and root["status"] == "running" and root["active_fault"] == "none"
-    assert (await client.get("/api/health")).json() == {"status": "healthy"}
+    health = await client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "healthy", "checks": {"database": "ok", "redis": "ok"}}
 
 
 async def test_openapi_documents_every_route(client):
     paths = (await client.get("/openapi.json")).json()["paths"]
     for p in ["/api/auth/login", "/api/auth/me", "/api/telemetry/history", "/api/telemetry/asset-history",
+              "/api/maintenance/recommendations", "/api/maintenance/recommendations/{rec_id}/decision",
               "/api/simulator/fault/{scenario}", "/api/simulator/reset", "/api/health"]:
         assert p in paths
 

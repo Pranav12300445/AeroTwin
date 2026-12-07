@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useWebSocket } from '@/hooks/useWebSocket'
-import { injectFault, resetSimulator } from '@/lib/api'
+import { injectFault, resetSimulator, submitMaintenanceDecision } from '@/lib/api'
 import TelemetryCharts from '@/components/TelemetryCharts'
 import FaultTimeline from '@/components/FaultTimeline'
 import MaintenancePanel from '@/components/MaintenancePanel'
@@ -47,6 +47,10 @@ export default function DashboardPage() {
     } catch {
       sendCommand('inject_fault', 'none')
     }
+  }
+
+  const handleMaintenanceDecision = async (recId: number, decision: 'approved' | 'rejected', notes?: string) => {
+    await submitMaintenanceDecision(recId, decision, notes ?? '')
   }
 
   const handleLogout = () => {
@@ -121,7 +125,7 @@ export default function DashboardPage() {
 
             {/* Maintenance: full details for engineers/admins, summary for operators */}
             {canSeeMaintenanceDetails ? (
-              <MaintenancePanel latest={latest} maintenance={maintenance} />
+              <MaintenancePanel latest={latest} maintenance={maintenance} onDecision={handleMaintenanceDecision} />
             ) : (
               <div className="bg-aero-panel rounded-xl border border-aero-border p-4">
                 <h2 className="text-sm font-semibold text-gray-300 mb-3">🔧 Maintenance Status</h2>

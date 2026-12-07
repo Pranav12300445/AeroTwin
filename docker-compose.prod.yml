@@ -1,0 +1,41 @@
+# Production Compose override:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Locks down internal DB/Redis ports and routes HTTP/HTTPS/WS traffic through Nginx.
+
+services:
+  api:
+    ports: !reset []
+    environment:
+      - APP_ENV=production
+      - CORS_ORIGINS=${CORS_ORIGINS:?Set CORS_ORIGINS in .env for production}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set a strong JWT_SECRET_KEY in .env}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-aerotwin}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@timescaledb:5432/${POSTGRES_DB:-aerotwin}
+
+  timescaledb:
+    ports: !reset []
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-aerotwin}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - POSTGRES_DB=${POSTGRES_DB:-aerotwin}
+
+  redis:
+    ports: !reset []
+
+  frontend:
+    ports: !reset []
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy

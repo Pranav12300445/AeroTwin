@@ -1,9 +1,9 @@
-"""Pydantic models for telemetry, faults, and maintenance."""
+"""Pydantic models for telemetry, faults, events, and maintenance."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictStr, field_validator
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
 
 # ──────────────────────────────────────────────
@@ -20,6 +20,12 @@ class UserRole(str, Enum):
     OPERATOR = "operator"
     MAINTENANCE_ENGINEER = "maintenance_engineer"
     ADMIN = "admin"
+
+
+class MaintenanceStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
 # ──────────────────────────────────────────────
@@ -52,6 +58,93 @@ class TelemetryReading(BaseModel):
     # Channel 6: Ambient
     oat: float = Field(default=25.0, description="Outside Air Temperature in °C")
     altitude: float = Field(default=0.0, description="Altitude in meters")
+
+
+# ──────────────────────────────────────────────
+# Agent Events & Maintenance Validation
+# ──────────────────────────────────────────────
+
+class AnomalyEventPayload(BaseModel):
+    """Validated payload published on `anomaly.detected`."""
+
+    message: StrictStr
+    anomaly_score: float = Field(..., ge=0.0, le=1.0)
+    fault_type: StrictStr
+    rul_hours: Optional[float] = Field(default=None, ge=0.0)
+    top_feature: StrictStr
+    feature_scores: dict[str, float]
+    engine_id: StrictStr = "engine-001"
+
+
+class TwinResidualEventPayload(BaseModel):
+    """Validated payload published on `twin.residual`."""
+
+    message: StrictStr
+    expected_egt: float
+    actual_egt: float
+    residual: float
+    residual_pct: float
+    health_factor: float = Field(..., ge=0.0, le=1.0)
+    drift_detected: bool
+    engine_id: StrictStr = "engine-001"
+
+
+class FaultPredictedEventPayload(BaseModel):
+    """Validated payload published on `fault.predicted`."""
+
+    message: StrictStr
+    fault_type: StrictStr
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    rul_hours: Optional[float] = Field(default=None, ge=0.0)
+    severity: EngineStatus
+    twin_confirmed: bool = False
+    engine_id: StrictStr = "engine-001"
+
+
+class LLMRecommendationSchema(BaseModel):
+    """Strict schema for JSON returned by Groq LLM."""
+
+    summary: StrictStr = Field(..., min_length=1)
+    urgency: Literal["routine", "urgent", "emergency"] = "urgent"
+    steps: list[StrictStr] = Field(default_factory=list)
+    estimated_downtime: StrictStr = "TBD"
+    safety_note: StrictStr = ""
+
+    @field_validator("urgency", mode="before")
+    @classmethod
+    def normalize_urgency(cls, v):
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+
+class MaintenanceRecommendationPayload(BaseModel):
+    """Validated payload published on `maintenance.recommended` and pushed over WS."""
+
+    id: Optional[int] = None
+    engine_id: StrictStr = "engine-001"
+    fault_type: StrictStr
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    rul_hours: Optional[float] = Field(default=None, ge=0.0)
+    priority: Literal["routine", "urgent", "emergency"]
+    procedure_summary: StrictStr
+    steps: list[StrictStr] = Field(default_factory=list)
+    estimated_downtime: StrictStr = "TBD"
+    safety_note: StrictStr = ""
+    source_documents: list[StrictStr] = Field(default_factory=list)
+    llm_enhanced: bool
+    status: MaintenanceStatus = MaintenanceStatus.PENDING
+    reviewed_by: Optional[StrictStr] = None
+    reviewed_at: Optional[datetime] = None
+    review_notes: Optional[StrictStr] = None
+    message: StrictStr
+
+
+class MaintenanceDecisionRequest(BaseModel):
+    """Engineer/Admin approval or rejection of a maintenance recommendation."""
+
+    decision: Literal["approved", "rejected"]
+    notes: str = Field(default="", max_length=500)
 
 
 # ──────────────────────────────────────────────

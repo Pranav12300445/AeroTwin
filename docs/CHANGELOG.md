@@ -1,6 +1,15 @@
 # AeroTwin — Design Decisions (Updated)
 ## Changelog
 
+### v1.4 — Audit remediation: coordination, RBAC filtering, validation, observability, approval & prod deploy (Dec 7, 2026)
+
+- **Event-driven multi-agent pipeline (`agents/pipeline_agents.py`, `main.py`):** Refactored Telemetry Monitor, Digital Twin Sync, and Fault Predictor into dedicated Redis Pub/Sub agents (`telemetry.raw` → `anomaly.detected` & `twin.residual` → `fault.predicted` → `maintenance.recommended`) with physics-drift corroboration in Fault Predictor while keeping synchronous fallback for direct unit tests.
+- **AssetHistory deduplication & resolution (`main.py`, `api/routes.py`):** `fault_detected` rows are now recorded once per fault episode rather than every anomalous tick, and open fault rows are marked `resolved=True` upon simulator reset or maintenance approval.
+- **Server-side WebSocket RBAC (`api/routes.py`):** `broadcast_to_clients()` filters payloads per connection role — blocking `agent_activity` and redacting detailed maintenance procedures/steps/notes for `operator` clients on the server.
+- **Strict validation & human-in-the-loop approval (`models/schemas.py`, `db/database.py`, `agents/coordinator.py`, `api/routes.py`, `frontend`):** Added Pydantic schemas (`LLMRecommendationSchema`, event payload schemas, `MaintenanceDecisionRequest`), persisted `maintenance_recommendations` table, `GET /api/maintenance/recommendations` and `POST /api/maintenance/recommendations/{id}/decision` endpoints, and Approve/Reject UI controls in `MaintenancePanel`.
+- **Observability (`logging_config.py`, `main.py`):** Configured `structlog` JSON output to stdout, replaced `print()` calls in `event_bus.py`, `llm_client.py`, and `retriever.py`, and upgraded `/api/health` to verify live Database and Redis connectivity (HTTP 200/503).
+- **Production deployment (`backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `docker-compose.prod.yml`, `deploy/nginx.conf`, `config.py`):** Removed `--reload`, switched frontend container to Next.js standalone production build (`node server.js`), added configurable `CORS_ORIGINS`, added service healthchecks and restart policies, and added `docker-compose.prod.yml` + Nginx reverse-proxy config.
+
 ### v1.3 — Completion pass: bug fixes + full test suites (Nov 25, 2026)
 
 **Bugs fixed** (each has a regression test):
